@@ -188,6 +188,8 @@ class TestLoadRepoConfig:
         [
             pytest.param("api_token: super-secret\n", "api_token", id="api-token-forbidden"),
             pytest.param("output_format: bogus\n", "output_format", id="invalid-enum-value"),
+            # csv would make every command but `ade devices` fail, so config refuses it.
+            pytest.param("output_format: csv\n", "csv", id="csv-output-format"),
             pytest.param("debug: maybe\n", "debug", id="invalid-bool-value"),
             pytest.param("preview: maybe\n", "preview", id="invalid-preview-bool-value"),
             pytest.param("- not\n- a\n- mapping\n", "expected a mapping", id="non-mapping-config"),

@@ -5,9 +5,12 @@ def test_api_imports():
     import iructl.api
 
     expected_imports = {
+        "AdeDevicePayload",
+        "AdeTokenPayload",
         "ApiClient",
         "ApiConfig",
         "ApiPayload",
+        "AppleAdeResource",
         "BlueprintPayload",
         "BlueprintsResource",
         "CustomAppPayload",
@@ -24,6 +27,8 @@ def test_api_imports():
         "S3Client",
         "SelfServiceCategoriesResource",
         "SelfServiceCategoryPayload",
+        "UserPayload",
+        "UsersResource",
         "is_duplicate_assignment",
     }
 

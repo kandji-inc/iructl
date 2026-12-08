@@ -10,6 +10,7 @@ from iructl._config import build_default_map, load_repo_config, load_user_config
 from iructl._console import OutputConsole, epilog_text
 from iructl._constants import APP_BRANDING, APP_NAME, DEBUG_ENV, IS_KST, LOG_FILE
 
+from .ade import app as ade_app
 from .app import app as app_app
 from .common import GitFlag, GlobalState, PreviewOption, RepoPathOption, option_was_set
 from .new import app as new_app
@@ -38,6 +39,12 @@ app.add_typer(
 app.add_typer(
     script_app,
     name="script",
+    epilog=epilog_text,
+    no_args_is_help=True,
+)
+app.add_typer(
+    ade_app,
+    name="ade",
     epilog=epilog_text,
     no_args_is_help=True,
 )

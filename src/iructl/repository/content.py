@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from iructl._console import OutputFormat
 from iructl._utils import yaml
-from iructl.exceptions import InvalidProfileError
+from iructl.exceptions import CSV_ONLY_FOR_ADE_DEVICES, InvalidProfileError, UnsupportedOutputFormatError
 
 
 class File(BaseModel, ABC):
@@ -145,6 +145,8 @@ class Mobileconfig(File):
                 output_str = io.StringIO()
                 yaml.dump(format_dict, output_str)
                 return output_str.getvalue()
+            case OutputFormat.CSV:
+                raise UnsupportedOutputFormatError(CSV_ONLY_FOR_ADE_DEVICES)
 
 
 class Script(File):

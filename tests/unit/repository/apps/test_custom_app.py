@@ -15,6 +15,7 @@ from iructl.exceptions import (
     InvalidAppError,
     MissingAppInstallerError,
     MissingInfoFileError,
+    UnsupportedOutputFormatError,
 )
 from iructl.repository import (
     ACCEPTED_INFO_EXTENSIONS,
@@ -784,12 +785,18 @@ class TestCustomAppRendering:
     )
     @pytest.mark.parametrize(
         "output_format",
-        [pytest.param(fmt, id=fmt.value) for fmt in OutputFormat],
+        # CSV is excluded: it is a tabular export for ADE devices, and library items reject it.
+        [pytest.param(fmt, id=fmt.value) for fmt in OutputFormat if fmt is not OutputFormat.CSV],
     )
     def test_format_plain_text_renders(self, custom_app_obj, output_format, preview_mode):
         """Every output format renders the app name in both normal and preview mode."""
         rendered = custom_app_obj.format_plain_text(output_format, preview_mode=preview_mode)
         assert custom_app_obj.name in rendered
+
+    def test_format_plain_text_rejects_csv(self, custom_app_obj):
+        """A library item has no rows to write, so csv fails loudly rather than returning None."""
+        with pytest.raises(UnsupportedOutputFormatError):
+            custom_app_obj.format_plain_text(OutputFormat.CSV)
 
     @pytest.mark.parametrize("preview_mode", [False, True])
     def test_syntax_dict_ensure_blueprints_gated_by_preview(self, custom_app_obj, preview_mode):

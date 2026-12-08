@@ -12,7 +12,7 @@ from rich.panel import Panel
 from iructl._console import OutputConsole, OutputFormat, SyntaxType
 from iructl._constants import GIT_ENV, INFO_FORMAT_ENV, IS_KST, OUTPUT_FORMAT_ENV, PREVIEW_ENV, TENANT_ENV, TOKEN_ENV
 from iructl._diff import ChangeType
-from iructl.exceptions import KstUnavailableOption
+from iructl.exceptions import CSV_ONLY_FOR_ADE_DEVICES, KstUnavailableOption
 from iructl.repository import InfoFormat, MemberBase
 
 if TYPE_CHECKING:
@@ -64,7 +64,33 @@ OptionalRepoPathOption = Annotated[
         hidden=not IS_KST,
     ),
 ]
+
+
+def reject_csv_format(value: OutputFormat) -> OutputFormat:
+    """Reject --format csv for commands that render a single structured resource.
+
+    Only the tabular ADE device listings have rows to write, so csv is offered
+    there and refused everywhere else -- including via the shared env var, which
+    would otherwise apply it to every command at once.
+    """
+    if value is OutputFormat.CSV:
+        raise typer.BadParameter(CSV_ONLY_FOR_ADE_DEVICES)
+    return value
+
+
 FormatOption = Annotated[
+    OutputFormat,
+    typer.Option(
+        "--format",
+        "-f",
+        envvar=OUTPUT_FORMAT_ENV,
+        help="Format to use for output.",
+        callback=reject_csv_format,
+        # csv is enumerated on the enum but unsupported here, so it stays out of the help.
+        metavar="[table|plist|json|yaml]",
+    ),
+]
+TabularFormatOption = Annotated[
     OutputFormat,
     typer.Option(
         "--format",

@@ -26,6 +26,13 @@ class ApiClientError(IructlError):
     """Base exception class for all ApiClient related errors."""
 
 
+CSV_ONLY_FOR_ADE_DEVICES = "csv output is only available for 'ade devices'"
+
+
+class UnsupportedOutputFormatError(IructlError):
+    """Raised when a resource cannot be rendered in the requested output format."""
+
+
 class PayloadTransferError(IructlError):
     """Raised when transferring an installer binary to or from S3 fails."""
 
