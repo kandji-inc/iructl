@@ -353,6 +353,55 @@ def parse_columns(text: str) -> list[DeviceColumn]:
     return columns
 
 
+def _or_empty(value: str | None) -> str:
+    """Return the value, or the empty-cell marker when it is missing or blank."""
+    return value or _EMPTY_CELL
+
+
+def _enroll_to(device: AdeDevicePayload, names: Mapping[str, str]) -> str:
+    """Return the Blueprint cell: routing, a Blueprint name or id, or the empty marker."""
+    if device.use_blueprint_routing:
+        return "(routing)"
+    if device.blueprint_id:
+        return names.get(device.blueprint_id.lower(), device.blueprint_id)
+    return _EMPTY_CELL
+
+
+def _device_cells(
+    device: AdeDevicePayload,
+    date_key: DeviceSort,
+    names: Mapping[str, str],
+    *,
+    with_time: bool,
+) -> dict[DeviceColumn, str]:
+    """Return the text of every list-table cell for one device, by column."""
+    date = _iso_seconds(date_key.value_of(device))
+    return {
+        DeviceColumn.SERIAL: device.serial_number,
+        DeviceColumn.MODEL: _or_empty(device.model),
+        DeviceColumn.ENROLL_TO: _enroll_to(device, names),
+        DeviceColumn.PROFILE: _or_empty(device.profile_status).capitalize(),
+        DeviceColumn.TOKEN: device.dep_account.server_name if device.dep_account else _EMPTY_CELL,
+        DeviceColumn.DATE: date if with_time else date[:10],
+        DeviceColumn.DESCRIPTION: _or_empty(device.description),
+        DeviceColumn.ASSET_TAG: _or_empty(device.asset_tag),
+        DeviceColumn.TAGS: _LIST_SEPARATOR.join(device.tags) if device.tags else _EMPTY_CELL,
+        DeviceColumn.ID: str(device.id),
+    }
+
+
+def _add_device_column(table: Table, column: DeviceColumn, date_header: str) -> None:
+    """Add one column to the device list table."""
+    flexible = column in _FLEXIBLE
+    table.add_column(
+        date_header if column is DeviceColumn.DATE else _HEADERS[column],
+        style=_BOLD_ITALIC if column is DeviceColumn.SERIAL else "",
+        no_wrap=True,
+        overflow="ellipsis" if flexible else "fold",
+        ratio=1 if flexible else None,
+    )
+
+
 def device_list_table(
     devices: list[AdeDevicePayload],
     sort: DeviceSort | None = None,
@@ -394,34 +443,10 @@ def device_list_table(
     date_key = sort or DeviceSort.DEVICE_ASSIGNED
     date_header = "Assigned" if date_key is DeviceSort.DEVICE_ASSIGNED else date_key.label
     for column in chosen:
-        table.add_column(
-            date_header if column is DeviceColumn.DATE else _HEADERS[column],
-            style=_BOLD_ITALIC if column is DeviceColumn.SERIAL else "",
-            no_wrap=True,
-            overflow="ellipsis" if column in _FLEXIBLE else "fold",
-            ratio=1 if column in _FLEXIBLE else None,
-        )
+        _add_device_column(table, column, date_header)
 
     for device in devices:
-        if device.use_blueprint_routing:
-            enroll_to = "(routing)"
-        elif device.blueprint_id:
-            enroll_to = names.get(device.blueprint_id.lower(), device.blueprint_id)
-        else:
-            enroll_to = _EMPTY_CELL
-        date = _iso_seconds(date_key.value_of(device))
-        values = {
-            DeviceColumn.SERIAL: device.serial_number,
-            DeviceColumn.MODEL: device.model or _EMPTY_CELL,
-            DeviceColumn.ENROLL_TO: enroll_to,
-            DeviceColumn.PROFILE: (device.profile_status or _EMPTY_CELL).capitalize(),
-            DeviceColumn.TOKEN: device.dep_account.server_name if device.dep_account else _EMPTY_CELL,
-            DeviceColumn.DATE: date if with_time else date[:10],
-            DeviceColumn.DESCRIPTION: device.description or _EMPTY_CELL,
-            DeviceColumn.ASSET_TAG: device.asset_tag or _EMPTY_CELL,
-            DeviceColumn.TAGS: _LIST_SEPARATOR.join(device.tags) if device.tags else _EMPTY_CELL,
-            DeviceColumn.ID: str(device.id),
-        }
+        values = _device_cells(device, date_key, names, with_time=with_time)
         table.add_row(*(values[column] for column in chosen))
     return table
 
@@ -431,29 +456,30 @@ def device_detail_table(device: AdeDevicePayload) -> Table:
     table = Table(title="ADE Device Details", show_lines=True, title_justify="left", show_header=False)
     table.add_column("Field", style=_BOLD_ITALIC)
     mdm = device.mdm_device
+    blueprint = "(blueprint routing)" if device.use_blueprint_routing else _or_empty(device.blueprint_id)
     rows: list[tuple[str, str]] = [
         ("ID", device.id),
         ("Serial Number", device.serial_number),
-        ("Model", device.model or _EMPTY_CELL),
-        ("Description", device.description or _EMPTY_CELL),
-        ("Color", device.color or _EMPTY_CELL),
-        ("Device Family", device.device_family or _EMPTY_CELL),
-        ("OS", device.os or _EMPTY_CELL),
-        ("Blueprint", "(blueprint routing)" if device.use_blueprint_routing else (device.blueprint_id or _EMPTY_CELL)),
-        ("ADE Item Override", device.override_dep_profile_id or _EMPTY_CELL),
+        ("Model", _or_empty(device.model)),
+        ("Description", _or_empty(device.description)),
+        ("Color", _or_empty(device.color)),
+        ("Device Family", _or_empty(device.device_family)),
+        ("OS", _or_empty(device.os)),
+        ("Blueprint", blueprint),
+        ("ADE Item Override", _or_empty(device.override_dep_profile_id)),
         ("ADE Token", device.dep_account.server_name if device.dep_account else _EMPTY_CELL),
-        ("Asset Tag", device.asset_tag or _EMPTY_CELL),
+        ("Asset Tag", _or_empty(device.asset_tag)),
         ("Assigned User", _EMPTY_CELL if device.user_id is None else str(device.user_id)),
-        ("Profile Status", device.profile_status or _EMPTY_CELL),
-        ("Profile Assigned", device.profile_assign_time or _EMPTY_CELL),
-        ("Profile Pushed", device.profile_push_time or _EMPTY_CELL),
-        ("Assignment Status", device.last_assignment_status or _EMPTY_CELL),
+        ("Profile Status", _or_empty(device.profile_status)),
+        ("Profile Assigned", _or_empty(device.profile_assign_time)),
+        ("Profile Pushed", _or_empty(device.profile_push_time)),
+        ("Assignment Status", _or_empty(device.last_assignment_status)),
         ("Failed Attempts", str(device.failed_assignment_attempts)),
-        ("Assigned By", device.device_assigned_by or _EMPTY_CELL),
-        ("Assigned Date", device.device_assigned_date or _EMPTY_CELL),
+        ("Assigned By", _or_empty(device.device_assigned_by)),
+        ("Assigned Date", _or_empty(device.device_assigned_date)),
         ("Enrolled", "yes" if device.is_enrolled else "no (awaiting enrollment)"),
-        ("Enrolled Device", mdm.name if mdm else _EMPTY_CELL),
-        ("Enrolled At", (mdm.enrolled_at or _EMPTY_CELL) if mdm else _EMPTY_CELL),
+        ("Enrolled Device", _or_empty(mdm.name) if mdm else _EMPTY_CELL),
+        ("Enrolled At", _or_empty(mdm.enrolled_at) if mdm else _EMPTY_CELL),
         ("Tags", _LIST_SEPARATOR.join(device.tags) if device.tags else _EMPTY_CELL),
     ]
     for label, value in rows:
