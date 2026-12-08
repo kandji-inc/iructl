@@ -7,7 +7,15 @@ from pathlib import Path
 import pytest
 import typer
 
-from iructl._cli.ade.render import device_list_table, emit, flatten, token_list_table, write_csv
+from iructl._cli.ade.render import (
+    _or_empty,
+    device_detail_table,
+    device_list_table,
+    emit,
+    flatten,
+    token_list_table,
+    write_csv,
+)
 from iructl._console import OutputFormat
 from iructl.api import AdeDevicePayload, AdeTokenPayload
 from iructl.exceptions import UnsupportedOutputFormatError
@@ -217,3 +225,32 @@ def test_token_with_unknown_days_left_is_not_coloured() -> None:
     table = token_list_table([AdeTokenPayload.model_validate(payload)])
 
     assert "[error]" not in "".join(str(cell) for column in table.columns for cell in column.cells)
+
+
+def _detail(**changes: object) -> dict[str, str]:
+    """Return the detail table of an enrolled device as a field-to-value mapping."""
+    device = AdeDevicePayload.model_validate({**ade_device(enrolled=True), **changes})
+    table = device_detail_table(device)
+    return dict(zip(table.columns[0].cells, table.columns[1].cells, strict=True))
+
+
+@pytest.mark.parametrize(("value", "expected"), [(None, "-"), ("", "-"), ("x", "x")])
+def test_or_empty_replaces_a_missing_or_blank_value(value: str | None, expected: str) -> None:
+    """None and an empty string show the empty-cell marker; any other text stays."""
+    assert _or_empty(value) == expected
+
+
+def test_detail_table_shows_a_marker_for_an_empty_enrolled_device_name() -> None:
+    """A blank name on the enrolled device shows "-", as the enrolled-at row does."""
+    mdm = ade_device(enrolled=True)["mdm_device"]
+
+    assert _detail(mdm_device={**mdm, "name": ""})["Enrolled Device"] == "-"
+
+
+def test_detail_table_blueprint_row_shows_routing_or_the_id() -> None:
+    """Routing replaces the Blueprint id in the row; without routing the id shows."""
+    routed = _detail(use_blueprint_routing=True, blueprint_id=None)
+    pinned = _detail()
+
+    assert routed["Blueprint"] == "(blueprint routing)"
+    assert pinned["Blueprint"] == ade_device()["blueprint_id"]
