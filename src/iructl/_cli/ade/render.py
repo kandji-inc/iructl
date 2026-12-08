@@ -33,6 +33,7 @@ DEFAULT_TABLE_WIDTH = 80
 WIDE_TABLE_WIDTH = 100
 
 _EMPTY_CELL = "-"
+_BOLD_ITALIC = "bold italic"
 # Joins list values into a single CSV cell; commas would collide with the delimiter.
 _LIST_SEPARATOR = ";"
 # A cell starting with one of these runs as a formula in Excel and Sheets (CWE-1236).
@@ -148,7 +149,7 @@ def token_list_table(tokens: list[AdeTokenPayload], width: int = DEFAULT_TABLE_W
     """
     wide = width >= WIDE_TABLE_WIDTH
     table = Table(title="ADE Integrations", title_justify="left", box=box.SIMPLE, expand=True)
-    table.add_column("ID", style="bold italic", width=36, no_wrap=True)
+    table.add_column("ID", style=_BOLD_ITALIC, width=36, no_wrap=True)
     table.add_column("Server Name", no_wrap=True, overflow="ellipsis", ratio=1)
     if wide:
         table.add_column("Blueprint", no_wrap=True, overflow="ellipsis")
@@ -191,7 +192,7 @@ def token_detail_table(token: AdeTokenPayload) -> Table:
         title_justify="left",
         show_header=False,
     )
-    table.add_column("Field", style="bold italic")
+    table.add_column("Field", style=_BOLD_ITALIC)
     rows: list[tuple[str, str]] = [
         ("ID", token.id),
         ("Server Name", token.server_name),
@@ -395,7 +396,7 @@ def device_list_table(
     for column in chosen:
         table.add_column(
             date_header if column is DeviceColumn.DATE else _HEADERS[column],
-            style="bold italic" if column is DeviceColumn.SERIAL else "",
+            style=_BOLD_ITALIC if column is DeviceColumn.SERIAL else "",
             no_wrap=True,
             overflow="ellipsis" if column in _FLEXIBLE else "fold",
             ratio=1 if column in _FLEXIBLE else None,
@@ -428,7 +429,7 @@ def device_list_table(
 def device_detail_table(device: AdeDevicePayload) -> Table:
     """Build the detail table for a single ADE device."""
     table = Table(title="ADE Device Details", show_lines=True, title_justify="left", show_header=False)
-    table.add_column("Field", style="bold italic")
+    table.add_column("Field", style=_BOLD_ITALIC)
     mdm = device.mdm_device
     rows: list[tuple[str, str]] = [
         ("ID", device.id),
