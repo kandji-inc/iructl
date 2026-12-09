@@ -35,6 +35,7 @@ class OutputFormat(StrEnum):
     PLIST = "plist"
     JSON = "json"
     YAML = "yaml"
+    CSV = "csv"
 
     def to_syntax(self) -> SyntaxType | None:
         """Convert the output format to a syntax type."""
@@ -45,7 +46,8 @@ class OutputFormat(StrEnum):
                 return SyntaxType.YAML
             case OutputFormat.PLIST:
                 return SyntaxType.XML
-            case OutputFormat.TABLE:
+            case OutputFormat.TABLE | OutputFormat.CSV:
+                # Neither is a syntax-highlightable language.
                 return None
 
 

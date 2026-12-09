@@ -69,6 +69,14 @@ class IructlConfig(BaseModel):
     debug: bool | None = None
     preview: bool | None = None
 
+    @field_validator("output_format")
+    @classmethod
+    def _no_csv_default(cls, value: OutputFormat | None) -> OutputFormat | None:
+        """Refuse csv: only `ade devices` writes it, and a default applies to every command."""
+        if value is OutputFormat.CSV:
+            raise ValueError("csv is not a valid default; pass --format csv to 'ade devices' instead")
+        return value
+
     @field_validator("payload_dir", "tenant_url", mode="before")
     @classmethod
     def _blank_is_unset(cls, value: object) -> object:

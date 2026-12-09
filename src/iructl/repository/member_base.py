@@ -19,7 +19,12 @@ from iructl._progress import NULL_REPORTER, StreamReporter
 from iructl._utils import locate_repo_root, sanitize_filename, yaml
 from iructl.api import ApiConfig, ApiPayload, PayloadList
 from iructl.api.resource_base import ResourceBase
-from iructl.exceptions import DuplicateInfoFileError, MissingInfoFileError
+from iructl.exceptions import (
+    CSV_ONLY_FOR_ADE_DEVICES,
+    DuplicateInfoFileError,
+    MissingInfoFileError,
+    UnsupportedOutputFormatError,
+)
 
 from .content import File
 from .info import ACCEPTED_INFO_EXTENSIONS, InfoFile
@@ -562,6 +567,8 @@ class MemberBase[InfoType: InfoFile, PayloadType: ApiPayload](BaseModel, ABC):
         """Format the script content as syntax-highlighted text."""
         if format == OutputFormat.TABLE:
             return render_plain_text(self.format_table(preview_mode=preview_mode))
+        if format is OutputFormat.CSV:
+            raise UnsupportedOutputFormatError(CSV_ONLY_FOR_ADE_DEVICES)
 
         format_dict = self.prepare_syntax_dict(syntax=format.to_syntax(), preview_mode=preview_mode)
 

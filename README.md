@@ -10,6 +10,8 @@
 - Create and sync a local repository of custom profiles, scripts, or apps with your Iru tenant
 - Import existing profiles, scripts, and app installers without copy/pasting
 - List or show details of local and remote resources directly from the command line
+- Manage Apple Automated Device Enrollment integrations with `iructl ade`: review service token expiry, renew service tokens,
+  delete integrations, and export device inventories to CSV
 - Format output as structured YAML, plist, or JSON for use with other tools
 - Declaratively assign resources to Blueprints with `ensure_blueprints` (experimental preview)
 - Build your own integration for managing custom resources with a fully featured Python client module
