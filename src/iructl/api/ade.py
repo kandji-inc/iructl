@@ -45,6 +45,41 @@ def _query(**filters: str | int | None) -> str:
     return f"?{urlencode(present)}" if present else ""
 
 
+def _update_body(
+    current: AdeTokenPayload,
+    *,
+    blueprint_id: str | None,
+    phone: str | None,
+    email: str | None,
+    use_blueprint_routing: bool | None,
+) -> dict[str, str | bool | None]:
+    """Build the ADE integration update body: the current values with the given ones applied.
+
+    Raises:
+        ValueError: Raised when the update leaves Blueprint Routing without naming a Blueprint.
+
+    """
+    if use_blueprint_routing is not None:
+        routing = use_blueprint_routing
+    else:
+        # Naming a blueprint leaves routing; otherwise keep the current mode.
+        routing = current.use_blueprint_routing and blueprint_id is None
+    body: dict[str, str | bool | None] = {"use_blueprint_routing": routing}
+    # A contact the token lacks is left out; null would blank it or fail validation.
+    for key, given, stored in (("phone", phone, current.defaults.phone), ("email", email, current.defaults.email)):
+        if (value := stored if given is None else given) is not None:
+            body[key] = value
+    if routing:
+        # Routing and a specific blueprint are mutually exclusive.
+        body["blueprint_id"] = None
+        return body
+    current_blueprint = current.blueprint.id if current.blueprint else None
+    body["blueprint_id"] = current_blueprint if blueprint_id is None else blueprint_id
+    if body["blueprint_id"] is None:
+        raise ValueError("Leaving Blueprint Routing needs a Blueprint; pass --blueprint.")
+    return body
+
+
 class AppleAdeResource(ResourceBase):
     """An API client wrapper for the Apple Automated Device Enrollment endpoints.
 
@@ -240,24 +275,13 @@ class AppleAdeResource(ResourceBase):
         """
         current = self.get(ade_token_id)
 
-        if use_blueprint_routing is not None:
-            routing = use_blueprint_routing
-        else:
-            # Naming a blueprint leaves routing; otherwise keep the current mode.
-            routing = current.use_blueprint_routing and blueprint_id is None
-        body: dict[str, str | bool | None] = {"use_blueprint_routing": routing}
-        # A contact the token lacks is left out; null would blank it or fail validation.
-        for key, given, stored in (("phone", phone, current.defaults.phone), ("email", email, current.defaults.email)):
-            if (value := stored if given is None else given) is not None:
-                body[key] = value
-        if routing:
-            # Routing and a specific blueprint are mutually exclusive.
-            body["blueprint_id"] = None
-        else:
-            current_blueprint = current.blueprint.id if current.blueprint else None
-            body["blueprint_id"] = current_blueprint if blueprint_id is None else blueprint_id
-            if body["blueprint_id"] is None:
-                raise ValueError("Leaving Blueprint Routing needs a Blueprint; pass --blueprint.")
+        body = _update_body(
+            current,
+            blueprint_id=blueprint_id,
+            phone=phone,
+            email=email,
+            use_blueprint_routing=use_blueprint_routing,
+        )
 
         response = self.client.patch(f"{self._path}/{ade_token_id}", json=body)
         return AdeTokenPayload.model_validate_json(response.content)
