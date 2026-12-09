@@ -103,9 +103,10 @@ def test_show_json_is_one_object() -> None:
     assert isinstance(json.loads(result.stdout), dict)
 
 
-def test_detail_table_shows_dashes_for_missing_values() -> None:
+def test_detail_table_shows_dashes_for_missing_values(monkeypatch: pytest.MonkeyPatch) -> None:
     """A token with no counts, status, or days left still renders."""
-    _StubAdeResource.token = {**ade_token(), "device_counts": {}, "days_left": None, "status": None}
+    token = {**ade_token(), "device_counts": {}, "days_left": None, "status": None}
+    monkeypatch.setattr(_StubAdeResource, "token", token)
 
     result = _run("show", ES_TOKEN_ID)
 
@@ -198,11 +199,11 @@ def test_renew_dry_run_says_what_it_keeps(
     assert stub_ade.calls == []
 
 
-def test_device_show_prints_the_details() -> None:
+def test_device_show_prints_the_details(monkeypatch: pytest.MonkeyPatch) -> None:
     """`ade device show` prints the detail table, enrolled or not."""
     assert "ADE Device Details" in _run("device", "show", ENROLLED_DEVICE_ID).stdout
 
-    _StubAdeResource.device = ade_device(enrolled=False)
+    monkeypatch.setattr(_StubAdeResource, "device", ade_device(enrolled=False))
     result = _run("device", "show", ENROLLED_DEVICE_ID)
 
     assert "awaiting enrollment" in result.stdout
