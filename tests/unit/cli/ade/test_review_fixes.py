@@ -69,7 +69,7 @@ def test_check_json_stdout_is_only_json(monkeypatch: pytest.MonkeyPatch) -> None
     """The success sentence goes to stderr, so stdout parses."""
     monkeypatch.setattr(commands, "AppleAdeResource", test_check._StubAdeResource)
     monkeypatch.setattr(commands, "api_config_prompt", lambda *_a, **_kw: object())
-    test_check._StubAdeResource.days_left = [169]
+    monkeypatch.setattr(test_check._StubAdeResource, "days_left", [169])
 
     result = runner.invoke(app, ["ade", "check", "--all", "-f", "json"])
 
