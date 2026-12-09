@@ -427,7 +427,8 @@ def device_list_table(
 
     """
     wide = width >= WIDE_TABLE_WIDTH
-    chosen = list(columns) if columns else list(_WIDE_COLUMNS if wide else _NARROW_COLUMNS)
+    default_columns = _WIDE_COLUMNS if wide else _NARROW_COLUMNS
+    chosen = list(columns) if columns else list(default_columns)
     # The narrow table has no room for the time.
     with_time = wide or columns is not None
     names = blueprint_names or {}
