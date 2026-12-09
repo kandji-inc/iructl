@@ -21,7 +21,7 @@ from iructl._cli.common import (
 from iructl._cli.utility import api_config_prompt
 from iructl._console import OutputConsole, OutputFormat, epilog_text
 from iructl._constants import ENV_PREFIX
-from iructl.api import ApiConfig, AppleAdeResource, BlueprintsResource
+from iructl.api import AdeDevicePayload, ApiConfig, AppleAdeResource, BlueprintsResource
 
 from .errors import explain_http_errors
 from .render import (
@@ -447,6 +447,43 @@ def _blueprint_names(config: ApiConfig) -> dict[str, str]:
         return {}
 
 
+def _parse_columns_option(columns: str | None) -> list[DeviceColumn] | None:
+    """Parse the --columns option; None keeps the default columns."""
+    if not columns:
+        return None
+    try:
+        return parse_columns(columns)
+    except ValueError as error:
+        raise typer.BadParameter(str(error), param_hint="--columns") from error
+
+
+def _report_no_match(message: str, format: OutputFormat, output: str) -> None:
+    """Warn that no device matched; a structured format also gets an empty result."""
+    console.print_warning(message)
+    if format is not OutputFormat.TABLE:
+        emit([], format, output, "")
+
+
+def _order_and_limit(
+    devices: list[AdeDevicePayload],
+    sort: DeviceSort | None,
+    *,
+    all_devices: bool,
+    limit: int,
+) -> list[AdeDevicePayload]:
+    """Sort the devices when asked, then cut them to the limit unless every device is wanted."""
+    if sort is not None:
+        devices = sort_devices(devices, sort)
+    return devices if all_devices else devices[:limit]
+
+
+def _warn_if_truncated(shown: int, total: int, enrollment: EnrollmentFilter) -> None:
+    """Warn when the list shows fewer devices than match."""
+    if shown < total:
+        kind = "" if enrollment is EnrollmentFilter.ALL else f" {_ENROLLMENT_WORDS[enrollment]}"
+        console.print_warning(f"Showing {shown} of {total} devices{kind}. Use --limit, --all, or a filter.")
+
+
 @app.command(name="devices", epilog=epilog_text)
 def list_devices(
     token_id: Annotated[
@@ -537,10 +574,7 @@ def list_devices(
     if all_devices and limit is not None:
         raise typer.BadParameter("--all cannot be combined with --limit")
     limit = DEFAULT_DEVICE_LIMIT if limit is None else limit
-    try:
-        chosen = parse_columns(columns) if columns else None
-    except ValueError as error:
-        raise typer.BadParameter(str(error), param_hint="--columns") from error
+    chosen = _parse_columns_option(columns)
 
     # Sorting needs every device: the API cannot sort, so a partial set would give a wrong "newest".
     # The same holds for the enrollment filter, which the API cannot apply either.
@@ -563,9 +597,7 @@ def list_devices(
 
     devices = result.results
     if not devices:
-        console.print_warning("No ADE devices matched.")
-        if format is not OutputFormat.TABLE:
-            emit([], format, output, "")
+        _report_no_match("No ADE devices matched.", format, output)
         return
 
     total = result.count
@@ -573,18 +605,11 @@ def list_devices(
         devices = [device for device in devices if device.is_enrolled is (enrollment is EnrollmentFilter.ENROLLED)]
         total = len(devices)
         if not devices:
-            console.print_warning(f"No ADE devices matched: none are {_ENROLLMENT_WORDS[enrollment]}.")
-            if format is not OutputFormat.TABLE:
-                emit([], format, output, "")
+            _report_no_match(f"No ADE devices matched: none are {_ENROLLMENT_WORDS[enrollment]}.", format, output)
             return
-    if sort is not None:
-        devices = sort_devices(devices, sort)
-    if not all_devices:
-        devices = devices[:limit]
+    devices = _order_and_limit(devices, sort, all_devices=all_devices, limit=limit)
 
     names = _blueprint_names(config) if format is OutputFormat.TABLE else {}
     width = table_width(console.stdout, to_file=output != "-")
     emit(devices, format, output, device_list_table(devices, sort, names, width, chosen))
-    if len(devices) < total:
-        kind = "" if enrollment is EnrollmentFilter.ALL else f" {_ENROLLMENT_WORDS[enrollment]}"
-        console.print_warning(f"Showing {len(devices)} of {total} devices{kind}. Use --limit, --all, or a filter.")
+    _warn_if_truncated(len(devices), total, enrollment)
