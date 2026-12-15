@@ -1,0 +1,14 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: iructl
+  description: Iru Control, a utility for local management of Iru resources.
+  annotations:
+    github.com/project-slug: kandji-inc/iructl
+  tags:
+    - python
+spec:
+  type: tool
+  lifecycle: production
+  owner: group:default/gh-team-systems-eng
+  system: endpoint-tooling
